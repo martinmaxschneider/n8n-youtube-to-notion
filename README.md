@@ -1,6 +1,6 @@
 # n8n Video to Notion Summary
 
-Turn a YouTube video into a structured German summary page in Notion.
+Turn a YouTube video into a structured summary page in Notion.
 
 **Pipeline:** YouTube URL → yt-dlp (audio) → OpenAI Whisper (transcript) → GPT (summary) → Notion page
 
@@ -56,10 +56,26 @@ npm install
 
 ## Configuration
 
-### 1. Environment file
+### 1. Create a Notion integration
+
+The workflow creates child pages under a parent page. Notion only allows that if you create an integration and explicitly connect it to that page.
+
+1. Open [notion.so/my-integrations](https://www.notion.so/my-integrations) and click **New integration**.
+2. Choose the workspace where summaries should be stored, give it a name (e.g. `YouTube Summaries`), and create it.
+3. Under **Capabilities**, leave content access enabled so the integration can **read**, **update**, and **insert** content (needed to create pages and append blocks).
+4. Open the **Secrets** tab and copy the **Internal Integration Secret** (starts with `ntn_` or `secret_`). You will paste this into n8n as the Notion API credential — not into `.env`.
+5. In Notion, open (or create) the **parent page** under which new summaries should appear.
+6. On that page, open `…` (top right) → **Connections** → **Connect to** / **Add connections** → select your integration and confirm.
+7. Copy the parent page ID from the browser URL — the long hex string after the last `/` and before any `?`.
+
+Example: `https://www.notion.so/My-Page-abc123def4567890abcdef1234567890` → `abc123def4567890abcdef1234567890`
+
+Without the connection in step 6, Notion returns permission errors and no page is created.
+
+### 2. Environment file
 
 ```bash
-cp config/example.env .env
+cp .env.example .env
 ```
 
 Edit `.env`:
@@ -67,21 +83,14 @@ Edit `.env`:
 | Variable | Required | Description |
 |---|---|---|
 | `OPENAI_API_KEY` | Yes | OpenAI API key for Whisper and the summary model |
-| `NOTION_PARENT_PAGE_ID` | Yes | Notion page ID under which new summary pages are created |
+| `NOTION_PARENT_PAGE_ID` | Yes | Notion page ID from step 1 (parent for new summary pages) |
+| `SUMMARY_LANGUAGE` | Optional | Output language for the GPT summary (default: `German`). Use a language name such as `English`, `French`, or `Spanish` |
 | `N8N_HOST` | Optional | Defaults to `localhost` |
 | `N8N_PROTOCOL` | Optional | Defaults to `http` |
 | `WEBHOOK_URL` | Optional | Defaults to `http://localhost:5678/` |
 | `TIMEZONE` | Optional | Defaults to `Europe/Berlin` |
 
-**Finding `NOTION_PARENT_PAGE_ID`:** open the target page in Notion and copy the ID from the URL — the long string after the last `/` and before any `?`.
-
-Example: `https://www.notion.so/My-Page-abc123def4567890abcdef1234567890` → `abc123def4567890abcdef1234567890`
-
-**Share the Notion page with your integration:** open the parent page → `…` → *Connections* / *Add connections* → select your integration. Without this, page creation fails.
-
-> The Notion API secret is **not** read from `.env` by the workflow. You add it in n8n as a **Notion API** credential (see below).
-
-### 2. Start the stack
+### 3. Start the stack
 
 ```bash
 npm start
@@ -92,17 +101,17 @@ npm start
 
 On first launch, complete the n8n owner account setup in the browser.
 
-### 3. Import the workflow
+### 4. Import the workflow
 
 1. In n8n: **Workflows → Import from File**
 2. Select [`workflows/youtube-to-notion.json`](workflows/youtube-to-notion.json)
 3. Create credentials (names can match the stubs in the import):
    - **OpenAI** — paste your OpenAI API key
-   - **Notion API** — paste your Notion integration secret
+   - **Notion API** — paste the Notion Internal Integration Secret from step 1
 4. Assign those credentials to the OpenAI and Notion nodes if n8n did not map them automatically
 5. **Activate** the workflow (required for the webhook)
 
-The workflow uses `$env.NOTION_PARENT_PAGE_ID`, so n8n is started with env access enabled (`N8N_BLOCK_ENV_ACCESS_IN_NODE=false` via `npm start`).
+The workflow uses `$env.NOTION_PARENT_PAGE_ID` and `$env.SUMMARY_LANGUAGE`, so n8n is started with env access enabled (`N8N_BLOCK_ENV_ACCESS_IN_NODE=false` via `npm start`).
 
 ---
 
@@ -110,9 +119,14 @@ The workflow uses `$env.NOTION_PARENT_PAGE_ID`, so n8n is started with env acces
 
 ### Manual (inside n8n)
 
-1. Open the imported workflow
-2. Set the YouTube URL in the **YouTube URL Input** node
-3. Click **Test workflow**
+For a one-off run from the editor:
+
+1. Open the imported **YouTube to Notion Summary** workflow.
+2. Click the **YouTube URL Input** node (the Set node on the manual branch).
+3. Paste the YouTube URL into the `url` field value (replace the sample URL).
+4. Click **Execute workflow** / **Test workflow** (runs from the **Manual Trigger**).
+
+The manual branch does not use the webhook. You must put the URL in **YouTube URL Input** before each test run; the Manual Trigger itself has no URL field.
 
 ### Webhook
 
@@ -142,7 +156,7 @@ Each run creates a new Notion page with:
 
 - A callout with channel name and video duration
 - A bookmark link to the YouTube video
-- A structured German summary (headings, numbered lists, bullet points)
+- A structured summary in your configured language (headings, numbered lists, bullet points)
 
 ---
 
@@ -151,7 +165,7 @@ Each run creates a new Notion page with:
 - **Costs:** OpenAI charges for Whisper transcription and the chat completion used for the summary. Longer videos cost more.
 - **Chrome cookies:** Keep Google Chrome installed. On some systems yt-dlp must be able to read the Chrome cookie store (Chrome should not be fully locked down against that).
 - **Ports:** `5678` (n8n) and `3333` (yt-dlp service) must be free locally.
-- **Language:** The GPT prompt produces a German summary by default; edit the summary node in n8n to change that.
+- **Language:** Set `SUMMARY_LANGUAGE` in `.env` (default `German`). Restart `npm start` after changing it so n8n picks up the new value.
 
 ---
 
