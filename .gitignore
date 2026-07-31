@@ -1,0 +1,35 @@
+# Environment variables
+.env
+
+# n8n data & credentials (local instance — never commit)
+n8n-data/
+data/
+
+# Python
+__pycache__/
+*.pyc
+venv/
+
+# SQLite
+*.sqlite
+*.sqlite-*
+
+# Audio / video files
+*.mp3
+*.m4a
+*.wav
+*.mp4
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+logs/
+
+# Node
+node_modules/
+
+# Temporary files
+tmp/
+temp/

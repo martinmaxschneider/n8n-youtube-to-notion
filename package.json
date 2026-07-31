@@ -1,0 +1,24 @@
+{
+  "name": "n8n-video-to-summary",
+  "version": "1.0.0",
+  "description": "YouTube Video to Notion Summary Pipeline with n8n",
+  "scripts": {
+    "start": "concurrently \"npm run start:n8n\" \"npm run start:yt-dlp\"",
+    "start:n8n": "node -e \"require('dotenv').config(); const e = process.env; e.N8N_BLOCK_ENV_ACCESS_IN_NODE='false'; e.N8N_PORT='5678'; e.N8N_PAYLOAD_SIZE_MAX='100'; require('child_process').spawnSync('n8n',['start'],{stdio:'inherit',env:e});\"",
+    "start:yt-dlp": "node yt-dlp-service.js"
+  },
+  "keywords": [
+    "n8n",
+    "youtube",
+    "notion",
+    "automation"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2"
+  }
+}

@@ -1,0 +1,425 @@
+{
+  "name": "YouTube to Notion Summary",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f1f14fe3-877e-4bb6-b683-a46cb9938db3",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "youtube-summary",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b83cf7b5-7617-4c43-89f9-cc3162c0d1a4",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        208
+      ],
+      "webhookId": "youtube-summary"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst youtube_url = item.json.body?.youtube_url || item.json.youtube_url || '';\nif (!youtube_url) throw new Error('youtube_url is required');\nreturn { youtube_url };"
+      },
+      "id": "3a29163a-ad35-4224-a5c2-8a8a815d24e5",
+      "name": "Extract URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "youtube_url",
+              "name": "youtube_url",
+              "value": "https://www.youtube.com/watch?v=2obPNaPju74",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6391efb7-d31a-43d3-b9a6-bd0fe798cc8d",
+      "name": "YouTube URL Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ],
+      "notes": "Für manuellen Test: YouTube URL hier eintragen"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3333/metadata",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $json.youtube_url }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "058c86ca-41d8-428c-859d-8d14e765336e",
+      "name": "Get Metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3333/download-audio",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $json.youtube_url }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6b8f720c-0072-480b-a89a-6272e880d5fa",
+      "name": "Download Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {}
+      },
+      "id": "8736a412-a986-4893-9b23-82c2b5a4e490",
+      "name": "OpenAI Whisper",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.7,
+      "position": [
+        880,
+        112
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "jRtlD1oU2gXsKOBO",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-5.5",
+          "mode": "list",
+          "cachedResultName": "GPT-5.5"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "Du bist ein Experte darin, YouTube-Videos präzise und vollständig zusammenzufassen. Erstelle eine strukturierte Zusammenfassung mit folgenden Abschnitten:\n\n# Executive Summary\n(2-3 Sätze Kurzzusammenfassung)\n\n## Hauptthemen\n1. Thema eins\n2. Thema zwei\n3. Thema drei\n...\n\n## Detaillierte Zusammenfassung\nSchreibe eine ausführliche Zusammenfassung. Stelle sicher, dass ALLE im Video besprochenen Punkte enthalten sind. Lass nichts weg. Mindestens ein Absatz pro Hauptthema. Bei Tutorial- oder Anleitungsvideos verweise hier kurz auf die Schritt-für-Schritt Anleitung unten.\n\n## Schritt-für-Schritt Anleitung\n(NUR bei Tutorials, Anleitungen oder Howto-Videos — bei anderen Videos diesen Abschnitt komplett weglassen)\nListe JEDEN einzelnen Schritt aus dem Video auf. Fasse NIEMALS mehrere Schritte zusammen. Lass KEINEN Schritt aus. Jeder Schritt muss so detailliert beschrieben sein, dass er ohne das Video nachvollziehbar und ausführbar ist — inkl. konkreter Werte, Einstellungen, Klicks und Besonderheiten.\n\n### Schritt 1: [Name des Schritts]\n[Genaue Beschreibung was zu tun ist]\n\n### Schritt 2: [Name des Schritts]\n[Genaue Beschreibung was zu tun ist]\n\n...\n\n## Key Takeaways\n- Wichtigster Punkt 1\n- Wichtigster Punkt 2\n- Wichtigster Punkt 3\n\nSchreibe auf Deutsch. Verwende NUR echte Markdown-Nummerierung (1. 2. 3.) und Bullet-Points (- ), keine anderen Formate.",
+              "role": "system"
+            },
+            {
+              "content": "=Bitte fasse folgendes Video-Transkript zusammen:\n\nVideo-Titel: {{ $('Get Metadata').item.json.title }}\nKanal: {{ $('Get Metadata').item.json.channel }}\nDauer: {{ $('Get Metadata').item.json.duration }}\n\nTranskript:\n{{ $json.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "343407a4-0025-4798-bb8d-35954c60352c",
+      "name": "GPT-4o Zusammenfassung",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.7,
+      "position": [
+        1072,
+        112
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "jRtlD1oU2gXsKOBO",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const summary = $('GPT-4o Zusammenfassung').item.json.message.content;\nconst metadata = $('Get Metadata').item.json;\n\nfunction parseInline(text) {\n  return text.split(/(\\*\\*[^*]+\\*\\*)/).flatMap(p => {\n    if (!p) return [];\n    if (p.startsWith('**')) return [{ type: 'text', text: { content: p.slice(2, -2) }, annotations: { bold: true } }];\n    return [{ type: 'text', text: { content: p } }];\n  });\n}\n\nfunction toBlocks(md) {\n  return md.split('\\n').flatMap(raw => {\n    const line = raw.trimEnd();\n    if (!line.trim()) return [];\n    if (line.startsWith('# '))   return [{ object: 'block', type: 'heading_1',          heading_1:          { rich_text: parseInline(line.slice(2).trim()) } }];\n    if (line.startsWith('## '))  return [{ object: 'block', type: 'heading_2',          heading_2:          { rich_text: parseInline(line.slice(3).trim()) } }];\n    if (line.startsWith('### ')) return [{ object: 'block', type: 'heading_3',          heading_3:          { rich_text: parseInline(line.slice(4).trim()) } }];\n    if (/^\\d+\\.\\s/.test(line))   return [{ object: 'block', type: 'numbered_list_item', numbered_list_item: { rich_text: parseInline(line.replace(/^\\d+\\.\\s+/, '')) } }];\n    if (/^[-*]\\s/.test(line))    return [{ object: 'block', type: 'bulleted_list_item', bulleted_list_item: { rich_text: parseInline(line.slice(2).trim()) } }];\n    return [{ object: 'block', type: 'paragraph', paragraph: { rich_text: parseInline(line.trim()) } }];\n  });\n}\n\nconst allChildren = [\n  {\n    object: 'block', type: 'callout',\n    callout: {\n      rich_text: [\n        { type: 'text', text: { content: 'Kanal: ' }, annotations: { bold: true } },\n        { type: 'text', text: { content: `${metadata.channel} · ${metadata.duration}` } }\n      ],\n      icon: { emoji: '▶️' }\n    }\n  },\n  { object: 'block', type: 'bookmark', bookmark: { url: metadata.youtube_url } },\n  { object: 'block', type: 'divider', divider: {} },\n  ...toBlocks(summary)\n];\n\nconst CHUNK_SIZE = 100;\nconst firstChildren = allChildren.slice(0, CHUNK_SIZE);\nconst remainingBlocks = allChildren.slice(CHUNK_SIZE);\nconst remainingChunks = [];\nfor (let i = 0; i < remainingBlocks.length; i += CHUNK_SIZE) {\n  remainingChunks.push(remainingBlocks.slice(i, i + CHUNK_SIZE));\n}\n\nreturn [{ json: {\n  notionPayload: {\n    parent: { page_id: $env.NOTION_PARENT_PAGE_ID },\n    properties: {\n      title: { title: [{ type: 'text', text: { content: metadata.title || 'Untitled' } }] }\n    },\n    children: firstChildren\n  },\n  remainingChunks\n}}];"
+      },
+      "id": "f0383ac5-86e3-45d9-b549-40fe75c83a2e",
+      "name": "Markdown to Notion Blocks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/pages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.notionPayload) }}",
+        "options": {}
+      },
+      "id": "a7dfb591-bbf1-4fc5-b49c-5db859d83f54",
+      "name": "Create Notion Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        112
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "hDxT4q8MEA4WDiR1",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, notion_page_url: $json.url }) }}",
+        "options": {}
+      },
+      "id": "9c546370-becb-48e8-9cf7-de97022a1696",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1744,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const pageId = $('Create Notion Page').item.json.id;\nconst remainingChunks = $('Markdown to Notion Blocks').item.json.remainingChunks || [];\n\nreturn remainingChunks.map(chunk => ({\n  json: { pageId, children: chunk }\n}));"
+      },
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "Prepare Append Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1744,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://api.notion.com/v1/blocks/' + $json.pageId + '/children' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ children: $json.children }) }}",
+        "options": {}
+      },
+      "id": "b2c3d4e5-f6a7-8901-bcde-f23456789012",
+      "name": "Append Blocks to Notion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1968,
+        320
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "hDxT4q8MEA4WDiR1",
+          "name": "Notion account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "YouTube URL Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube URL Input": {
+      "main": [
+        [
+          {
+            "node": "Get Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract URL": {
+      "main": [
+        [
+          {
+            "node": "Get Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Metadata": {
+      "main": [
+        [
+          {
+            "node": "Download Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Audio": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Whisper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Whisper": {
+      "main": [
+        [
+          {
+            "node": "GPT-4o Zusammenfassung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT-4o Zusammenfassung": {
+      "main": [
+        [
+          {
+            "node": "Markdown to Notion Blocks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Markdown to Notion Blocks": {
+      "main": [
+        [
+          {
+            "node": "Create Notion Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Notion Page": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Append Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Append Items": {
+      "main": [
+        [
+          {
+            "node": "Append Blocks to Notion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "fbb6ceab-a209-47bb-8de6-6b9d010181a9",
+  "meta": {
+    "instanceId": "212654837c7f9309838bb9aa3c1f3e9a18f556315e9156c216bd09782517481d"
+  },
+  "id": "9FGLtDx5fPJyt3MS",
+  "tags": []
+}
