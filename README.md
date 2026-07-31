@@ -1,6 +1,8 @@
-# n8n Video to Notion Summary
+# n8n Youtube to Notion Summary
 
 Turn a YouTube video into a structured summary page in Notion.
+
+**Project page:** [martin-schneider.ch (EN)](https://martin-schneider.ch/en/tools/process-optimization/n8n-youtube-to-notion) · [Deutsch](https://martin-schneider.ch/tools/prozessoptimierung/n8n-youtube-to-notion)
 
 **Pipeline:** YouTube URL → yt-dlp (audio) → OpenAI Whisper (transcript) → GPT (summary) → Notion page
 
