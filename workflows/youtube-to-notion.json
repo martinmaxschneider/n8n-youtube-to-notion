@@ -69,7 +69,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://localhost:3333/metadata",
+        "url": "http://localhost:4841/metadata",
         "sendBody": true,
         "bodyParameters": {
           "parameters": [
@@ -93,7 +93,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://localhost:3333/download-audio",
+        "url": "http://localhost:4841/download-audio",
         "sendBody": true,
         "bodyParameters": {
           "parameters": [

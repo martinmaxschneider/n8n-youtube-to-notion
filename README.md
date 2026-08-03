@@ -10,8 +10,9 @@ Turn a YouTube video into a structured summary page in Notion.
 
 | Process | Port | Role |
 |---|---|---|
-| **n8n** | `5678` | Workflow UI, webhook, OpenAI + Notion nodes |
-| **yt-dlp HTTP service** | `3333` | Fetches metadata and downloads audio for n8n |
+| **n8n UI / webhooks** | `4840` | Auth proxy → n8n (login skipped locally) |
+| **yt-dlp HTTP service** | `4841` | Fetches metadata and downloads audio for n8n |
+| **n8n (internal)** | `14840` | Real n8n process (not opened in the browser) |
 
 ---
 
@@ -89,7 +90,7 @@ Edit `.env`:
 | `SUMMARY_LANGUAGE` | Optional | Output language for the GPT summary (default: `German`). Use a language name such as `English`, `French`, or `Spanish` |
 | `N8N_HOST` | Optional | Defaults to `localhost` |
 | `N8N_PROTOCOL` | Optional | Defaults to `http` |
-| `WEBHOOK_URL` | Optional | Defaults to `http://localhost:5678/` |
+| `WEBHOOK_URL` | Optional | Defaults to `http://localhost:4840/` |
 | `TIMEZONE` | Optional | Defaults to `Europe/Berlin` |
 
 ### 3. Start the stack
@@ -98,10 +99,11 @@ Edit `.env`:
 npm start
 ```
 
-- n8n UI: [http://localhost:5678](http://localhost:5678)
-- yt-dlp health check: [http://localhost:3333/health](http://localhost:3333/health)
+- n8n UI: [http://localhost:4840](http://localhost:4840)
+- yt-dlp health check: [http://localhost:4841/health](http://localhost:4841/health)
 
-On first launch, complete the n8n owner account setup in the browser.
+On very first launch only, complete the n8n owner account setup once (needed so an owner user exists in the DB).
+After that, `n8n-auth-proxy.js` injects a local auth cookie on port `4840`, so the login screen is skipped.
 
 ### 4. Import the workflow
 
@@ -133,7 +135,7 @@ The manual branch does not use the webhook. You must put the URL in **YouTube UR
 ### Webhook
 
 ```http
-POST http://localhost:5678/webhook/youtube-summary
+POST http://localhost:4840/webhook/youtube-summary
 Content-Type: application/json
 
 {
@@ -166,7 +168,7 @@ Each run creates a new Notion page with:
 
 - **Costs:** OpenAI charges for Whisper transcription and the chat completion used for the summary. Longer videos cost more.
 - **Chrome cookies:** Keep Google Chrome installed. On some systems yt-dlp must be able to read the Chrome cookie store (Chrome should not be fully locked down against that).
-- **Ports:** `5678` (n8n) and `3333` (yt-dlp service) must be free locally.
+- **Ports:** `4840` (auth proxy), `4841` (yt-dlp), and `14840` (internal n8n) must be free locally.
 - **Language:** Set `SUMMARY_LANGUAGE` in `.env` (default `German`). Restart `npm start` after changing it so n8n picks up the new value.
 
 ---
