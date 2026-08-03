@@ -105,17 +105,30 @@ npm start
 On very first launch only, complete the n8n owner account setup once (needed so an owner user exists in the DB).
 After that, `n8n-auth-proxy.js` injects a local auth cookie on port `4840`, so the login screen is skipped.
 
-### 4. Import the workflow
+### 4. Import the workflow (if it is not there yet)
 
-1. In n8n: **Workflows → Import from File**
-2. Select [`workflows/youtube-to-notion.json`](workflows/youtube-to-notion.json)
-3. Create credentials (names can match the stubs in the import):
-   - **OpenAI** — paste your OpenAI API key
-   - **Notion API** — paste the Notion Internal Integration Secret from step 1
-4. Assign those credentials to the OpenAI and Notion nodes if n8n did not map them automatically
-5. **Activate** the workflow (required for the webhook)
+The workflow is **not** loaded automatically when you start the stack. If you open [http://localhost:4840](http://localhost:4840) and do not see **YouTube to Notion Summary** in the workflow list, import it once from this repo:
 
-The workflow uses `$env.NOTION_PARENT_PAGE_ID` and `$env.SUMMARY_LANGUAGE`, so n8n is started with env access enabled (`N8N_BLOCK_ENV_ACCESS_IN_NODE=false` via `npm start`).
+1. Open the n8n UI: [http://localhost:4840](http://localhost:4840)
+2. Go to **Workflows** (left sidebar).
+3. Open the menu (three dots `…` or the create menu in the top right) → **Import from File…**  
+   (In some n8n versions: **Add workflow** → **Import from File…**)
+4. Choose this file from the repository:
+
+   [`workflows/youtube-to-notion.json`](workflows/youtube-to-notion.json)
+
+5. Confirm the import. n8n opens the workflow **YouTube to Notion Summary**.
+6. Create / connect credentials (the import references these names — you can keep them or create new ones and re-select them on the nodes):
+   - **OpenAi account** (type: OpenAI) — paste your OpenAI API key  
+     Used by nodes: `OpenAI Whisper`, `GPT-4o Zusammenfassung`
+   - **Notion account** (type: Notion API) — paste the Internal Integration Secret from step 1  
+     Used by nodes: `Create Notion Page`, `Append Blocks to Notion`
+7. If a node still shows a red warning on credentials, open the node → **Credential** → select the matching account.
+8. Toggle the workflow **Active** (top right). Required so the webhook `POST /webhook/youtube-summary` is registered.
+
+You only need this import once per n8n instance. After that it stays in your local n8n database (`~/.n8n`).
+
+The workflow reads `$env.NOTION_PARENT_PAGE_ID` and `$env.SUMMARY_LANGUAGE`, so n8n is started with env access enabled (`N8N_BLOCK_ENV_ACCESS_IN_NODE=false` via `npm start`).
 
 ---
 
